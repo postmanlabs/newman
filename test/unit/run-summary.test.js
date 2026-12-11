@@ -2,7 +2,7 @@ const _ = require('lodash'),
     expect = require('chai').expect;
 
 describe('run summary', function () {
-    // @todo add test for computation of timings, transfer sizes and average response time
+    // @todo add test for computation of transfer sizes
     var Summary = require('../../lib/run/summary'),
         EventEmitter = require('events'),
         sdk = require('postman-collection'),
@@ -10,6 +10,26 @@ describe('run summary', function () {
         TRACKED_EVENTS = ['iteration', 'item', 'script', 'prerequest', 'request', 'test', 'assertion',
             'testScript', 'prerequestScript'],
         SURROGATE_EVENTS = ['testScript', 'prerequestScript'];
+
+    it('should compute timing statistics from the samples received for each phase', function () {
+        var emitter = new EventEmitter(),
+            summary = new Summary(emitter),
+            timings = summary.run.timings;
+
+        emitter.emit('request', new Error('connection closed'), {});
+        emitter.emit('request', null, { response: { responseTime: 0 } });
+        emitter.emit('request', null, {
+            response: { responseTime: 20 },
+            history: { execution: { data: [{ timings: { offset: { socket: 5, lookup: 9 } } }] } }
+        });
+
+        expect(summary.run.stats.requests).to.include({ total: 3, failed: 1 });
+        expect(timings).to.include({
+            responseMin: 0, responseMax: 20, responseAverage: 10, responseSd: 10,
+            dnsMin: 4, dnsMax: 4, dnsAverage: 4, dnsSd: 0,
+            firstByteAverage: 0
+        });
+    });
 
     it('should require only an EventEmitter during construction', function () {
         expect(function () {
