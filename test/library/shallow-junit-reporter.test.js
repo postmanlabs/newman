@@ -59,6 +59,42 @@ describe('JUnit reporter', function () {
         });
     });
 
+    it('should report a test that passes in a later iteration as failed', function (done) {
+        newman.run({
+            collection: {
+                item: [{
+                    name: 'request',
+                    request: 'https://postman-echo.com/get',
+                    event: [{
+                        listen: 'test',
+                        script: 'pm.test("value is ok", () => pm.expect(pm.iterationData.get("value")).to.equal("ok"));'
+                    }]
+                }]
+            },
+            iterationData: [{ value: 'bad' }, { value: 'ok' }],
+            reporters: ['junit'],
+            reporter: { junit: { export: outFile } }
+        }, function (err, summary) {
+            if (err) { return done(err); }
+
+            expect(summary.run.failures, 'should have 1 failure').to.have.lengthOf(1);
+
+            parseXml(fs.readFileSync(outFile), function (error, result) {
+                expect(error).to.not.be.ok;
+
+                var suite = _.get(result.testsuites, 'testsuite.0');
+
+                expect(suite.$).to.have.property('failures', '1');
+                expect(suite.testcase).to.have.lengthOf(1);
+                expect(suite.testcase[0].failure).to.have.lengthOf(1);
+                expect(suite.testcase[0].failure[0].$.message)
+                    .to.equal('expected \'bad\' to equal \'ok\'');
+
+                done();
+            });
+        });
+    });
+
     it('should correctly generate the JUnit report for a failed run', function (done) {
         newman.run({
             collection: 'test/fixtures/run/single-request-failing.json',
