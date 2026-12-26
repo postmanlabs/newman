@@ -48,6 +48,26 @@ describe('options', function () {
             });
         });
 
+        ['environment', 'globals'].forEach(function (type) {
+            it(`should not use disabled variables of ${type}`, function (done) {
+                var definition = {
+                    values: [
+                        { key: 'off', value: 'data', enabled: false },
+                        { key: 'on', value: 'data', enabled: true }
+                    ]
+                };
+
+                options({ [type]: definition }, function (err, result) {
+                    expect(err).to.be.null;
+                    expect(result[type].get('off')).to.be.undefined;
+                    expect(result[type].get('on')).to.equal('data');
+                    // the object that was passed in is not changed
+                    expect(definition.values[0]).to.eql({ key: 'off', value: 'data', enabled: false });
+                    done();
+                });
+            });
+        });
+
         it('should be handled correctly for globals', function (done) {
             var globals = require('../../test/fixtures/run/spaces/simple-variables.json');
 
