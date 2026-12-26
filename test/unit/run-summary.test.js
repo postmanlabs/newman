@@ -113,6 +113,39 @@ describe('run summary', function () {
         });
     });
 
+    describe('scripts without code', function () {
+        var emitter,
+            summary,
+            emitScript = function (exec) {
+                var o = { cursor: { ref: 'fake-ref' }, event: { listen: 'test', script: { exec } } };
+
+                ['beforeScript', 'beforeTestScript', 'script', 'testScript'].forEach(function (eventName) {
+                    emitter.emit(eventName, null, o);
+                });
+            };
+
+        beforeEach(function () {
+            emitter = new EventEmitter();
+            summary = new Summary(emitter);
+        });
+
+        [[], [''], ['', '  ', '\t'], ''].forEach(function (exec) {
+            it(`should not count a script with exec ${JSON.stringify(exec)}`, function () {
+                emitScript(exec);
+
+                expect(summary.run.stats.scripts).to.eql({ total: 0, pending: 0, failed: 0 });
+                expect(summary.run.stats.testScripts).to.eql({ total: 0, pending: 0, failed: 0 });
+            });
+        });
+
+        it('should count a script that has code after an empty line', function () {
+            emitScript(['', 'console.log(1);']);
+
+            expect(summary.run.stats.scripts).to.eql({ total: 1, pending: 0, failed: 0 });
+            expect(summary.run.stats.testScripts).to.eql({ total: 1, pending: 0, failed: 0 });
+        });
+    });
+
     describe('failure logging', function () {
         describe('surrogate (pseudo) event', function () {
             _.forEach(SURROGATE_EVENTS, function (eventName) {
